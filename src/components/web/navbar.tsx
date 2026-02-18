@@ -1,4 +1,4 @@
-import { Button } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button'
 import { ThemeToggle } from './theme-toggle'
 import { Link } from '@tanstack/react-router'
 
@@ -17,12 +17,15 @@ export const NavBar = () => {
 
         <div className="flex items-center gap-3">
           <ThemeToggle />
-          <Button variant="secondary" asChild>
-            <Link to="/auth/login">Login</Link>
-          </Button>
-          <Button asChild>
-            <Link to="/auth/sign-up">Get Started</Link>
-          </Button>
+          <Link
+            className={buttonVariants({ variant: 'secondary' })}
+            to="/login"
+          >
+            Login
+          </Link>
+          <Link className={buttonVariants()} to="/sign-up">
+            Get Started
+          </Link>
         </div>
       </div>
     </nav>
