@@ -15,8 +15,8 @@ export const NavBar = () => {
         },
         onError: ({ error }) => {
           toast.error(error.message)
-        }
-      }
+        },
+      },
     })
   }
 
@@ -34,11 +34,17 @@ export const NavBar = () => {
 
         <div className="flex items-center gap-3">
           <ThemeToggle />
-          {isPending ? null : session ? <>
-            <Button variant='secondary' onClick={handleSignOut}>Logout</Button>
+          {isPending ? null : session ? (
+            <>
+              <Button variant="secondary" onClick={handleSignOut}>
+                Logout
+              </Button>
 
-            <Link to="/" className={buttonVariants()}>Dashboard</Link>
-          </> : (
+              <Link to="/dashboard" className={buttonVariants()}>
+                Dashboard
+              </Link>
+            </>
+          ) : (
             <>
               <Link
                 className={buttonVariants({ variant: 'secondary' })}
@@ -53,6 +59,6 @@ export const NavBar = () => {
           )}
         </div>
       </div>
-    </nav >
+    </nav>
   )
 }

@@ -39,13 +39,13 @@ export const SignupForm = () => {
         // callbackURL: "/dashboard",
         fetchOptions: {
           onSuccess: () => {
-            toast.success("Account created successfully");
+            toast.success('Account created successfully')
             navigate({ to: '/' })
           },
           onError: ({ error }) => {
             toast.error(error.message)
-          }
-        }
+          },
+        },
       })
     },
   })

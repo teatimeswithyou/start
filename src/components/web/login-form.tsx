@@ -36,14 +36,14 @@ export const LoginForm = () => {
         password: value.password,
         fetchOptions: {
           onSuccess: () => {
-            toast.success("Logged in successfully");
+            toast.success('Logged in successfully')
             navigate({ to: '/' })
           },
           onError: ({ error }) => {
             console.log('error: ', error)
             toast.error(error.message)
-          }
-        }
+          },
+        },
       })
     },
   })

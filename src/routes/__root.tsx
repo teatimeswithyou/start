@@ -5,6 +5,7 @@ import { TanStackDevtools } from '@tanstack/react-devtools'
 import appCss from '../styles.css?url'
 import { ThemeProvider } from '@/lib/theme-provider'
 import { Toaster } from '@/components/ui/sonner'
+import { TooltipProvider } from '@/components/ui/tooltip'
 
 export const Route = createRootRoute({
   head: () => ({
@@ -38,8 +39,12 @@ function RootDocument({ children }: { children: React.ReactNode }) {
       </head>
       <body>
         <ThemeProvider>
-          <Toaster position='top-center' />
-          {children}</ThemeProvider>
+          <TooltipProvider>
+            <Toaster position="top-center" />
+            {children}
+          </TooltipProvider>
+        </ThemeProvider>
+
         <TanStackDevtools
           config={{
             position: 'bottom-right',
