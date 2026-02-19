@@ -37,7 +37,7 @@ export const LoginForm = () => {
         fetchOptions: {
           onSuccess: () => {
             toast.success('Logged in successfully')
-            navigate({ to: '/' })
+            navigate({ to: '/dashboard' })
           },
           onError: ({ error }) => {
             console.log('error: ', error)
