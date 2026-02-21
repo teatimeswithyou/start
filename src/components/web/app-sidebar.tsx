@@ -1,7 +1,5 @@
 'use client'
 
-import * as React from 'react'
-
 import { NavUser } from '@/components/web/nav-user'
 import {
   Sidebar,
@@ -16,16 +14,7 @@ import {
 import { LucideBookmark, LucideImport, LucideCompass } from 'lucide-react'
 import { Link, linkOptions } from '@tanstack/react-router'
 import { NavPrimary } from './nav-primary'
-import type { NavPrimaryProps } from '@/lib/types'
-
-// This is sample data.
-const data = {
-  user: {
-    name: 'shadcn',
-    email: 'm@example.com',
-    avatar: '/avatars/shadcn.jpg',
-  },
-}
+import type { NavPrimaryProps, NavUserProps } from '@/lib/types'
 
 const navItems: NavPrimaryProps['items'] = linkOptions([
   {
@@ -54,7 +43,7 @@ const navItems: NavPrimaryProps['items'] = linkOptions([
   },
 ])
 
-export const AppSidebar = () => {
+export const AppSidebar = ({ user }: NavUserProps) => {
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
@@ -78,7 +67,7 @@ export const AppSidebar = () => {
         <NavPrimary items={navItems} />
       </SidebarContent>
       <SidebarFooter>
-        <NavUser user={data.user} />
+        <NavUser user={user} />
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>
