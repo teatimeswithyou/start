@@ -21,7 +21,7 @@ import {
 import { LucideCopy, LucideInbox } from 'lucide-react'
 import z from 'zod'
 import { zodValidator } from '@tanstack/zod-adapter'
-import { useEffect, useState, type ChangeEvent } from 'react'
+import { Suspense, use, useEffect, useState, type ChangeEvent } from 'react'
 import {
   Empty,
   EmptyContent,
@@ -30,6 +30,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/components/ui/empty'
+import { Skeleton } from '@/components/ui/skeleton'
 
 const ALL = 'all' as const
 
@@ -47,12 +48,36 @@ const defaultValues = {
 
 export const Route = createFileRoute('/dashboard/items/')({
   component: RouteComponent,
-  loader: () => getItemsFn(),
+  loader: () => ({
+    itemsPromise: getItemsFn(),
+  }),
   validateSearch: zodValidator(itemsSearchSchema),
   search: {
     middlewares: [stripSearchParams(defaultValues)],
   },
 })
+
+const ItemsGridSkeleton = () => {
+  return (
+    <div className="grid gap-6 md:grid-cols-2">
+      {[1, 2, 3, 4].map((item) => (
+        <Card key={item} className="overflow-hidden pt-0">
+          <Skeleton className="aspect-video w-full" />
+          <CardHeader className="space-y-3">
+            <div className="flex items-center justify-between">
+              <Skeleton className="h-5 w-20 rounded-full" />
+              <Skeleton className="size-8 rounded-md" />
+            </div>
+
+            <Skeleton className="h-6 w-full" />
+
+            <Skeleton className="h-4 w-40" />
+          </CardHeader>
+        </Card>
+      ))}
+    </div>
+  )
+}
 
 const ItemsList = ({
   q,
@@ -61,9 +86,11 @@ const ItemsList = ({
 }: {
   q: ItemsSearchType['q']
   status: ItemsSearchType['status']
-  data: Awaited<ReturnType<typeof getItemsFn>>
+  data: ReturnType<typeof getItemsFn>
 }) => {
-  const filteredItems = data.filter((item) => {
+  const items = use(data)
+
+  const filteredItems = items.filter((item) => {
     const matchesQuery =
       q === '' ||
       item.title?.toLowerCase().includes(q.toLowerCase()) ||
@@ -82,15 +109,15 @@ const ItemsList = ({
             <LucideInbox className="size-12" />
           </EmptyMedia>
           <EmptyTitle>
-            {data.length === 0 ? 'No Items saved yet' : 'No items found'}
+            {items.length === 0 ? 'No Items saved yet' : 'No items found'}
           </EmptyTitle>
           <EmptyDescription>
-            {data.length === 0
+            {items.length === 0
               ? 'Import a Url to get started with saving your content'
               : 'No items match your current search filters'}
           </EmptyDescription>
         </EmptyHeader>
-        {data.length > 0 && (
+        {items.length > 0 && (
           <EmptyContent>
             <Link className={buttonVariants()} to="/dashboard/import">
               Import URL
@@ -109,7 +136,13 @@ const ItemsList = ({
             key={item.id}
             className="group overflow-hidden transition-all hover:shadow-lg pt-0"
           >
-            <Link to="/dashboard/items" className="block">
+            <Link
+              to="/dashboard/items/$itemId"
+              params={{
+                itemId: item.id,
+              }}
+              className="block"
+            >
               {item.ogImage && (
                 <div className="aspect-video w-full overflow-hidden bg-muted">
                   <img
@@ -159,7 +192,7 @@ const ItemsList = ({
 }
 
 function RouteComponent() {
-  const data = Route.useLoaderData()
+  const { itemsPromise } = Route.useLoaderData()
   const navigate = useNavigate({ from: Route.fullPath })
   const { q, status } = Route.useSearch()
 
@@ -221,7 +254,9 @@ function RouteComponent() {
           </SelectContent>
         </Select>
       </div>
-      <ItemsList data={data} q={q} status={status} />
+      <Suspense fallback={<ItemsGridSkeleton />}>
+        <ItemsList data={itemsPromise} q={q} status={status} />
+      </Suspense>
     </div>
   )
 }
