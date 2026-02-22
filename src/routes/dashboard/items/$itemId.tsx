@@ -7,16 +7,20 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
-import { getItemById } from '@/data/items'
-import { createFileRoute, Link } from '@tanstack/react-router'
+import { getItemById, saveSummaryAndGenerateTags } from '@/data/items'
+import { createFileRoute, Link, useRouter } from '@tanstack/react-router'
 import {
+  Loader2,
   LucideArrowLeft,
   LucideCalendar,
   LucideChevronDown,
   LucideClock,
   LucideExternalLink,
   LucideUser,
+  Sparkles,
 } from 'lucide-react'
+import { useCompletion } from '@ai-sdk/react'
+import { toast } from 'sonner'
 
 export const Route = createFileRoute('/dashboard/items/$itemId')({
   component: RouteComponent,
@@ -40,6 +44,39 @@ export const Route = createFileRoute('/dashboard/items/$itemId')({
 
 function RouteComponent() {
   const data = Route.useLoaderData()
+  const router = useRouter()
+
+  const { completion, complete, isLoading } = useCompletion({
+    initialCompletion: data?.summary ?? undefined,
+    api: '/api/ai/summary',
+    streamProtocol: 'text',
+    body: {
+      itemId: data.id,
+    },
+    onFinish: async (_prompt, completion) => {
+      await saveSummaryAndGenerateTags({
+        data: {
+          id: data.id,
+          summary: completion,
+        },
+      })
+
+      toast.success('Summary generated and saved')
+      router.invalidate()
+    },
+    onError: (error) => {
+      toast.error(error.message)
+    },
+  })
+
+  const handleGenerateSummary = () => {
+    if (!data.content) {
+      toast.error('No content available')
+      return
+    }
+
+    complete(data.content)
+  }
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 w-full">
@@ -112,7 +149,46 @@ function RouteComponent() {
         )}
 
         {/* Summary */}
-        <p>hey this is for summary</p>
+        <Card className="border-primary/20 bg-primary/5">
+          <CardContent>
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex-1">
+                <h2 className="text-sm font-semibold uppercase tracking-wide text-primary mb-3">
+                  Summary
+                </h2>
+                {completion || data?.summary ? (
+                  <MessageResponse>{completion}</MessageResponse>
+                ) : (
+                  <p className="text-muted-foreground italic">
+                    {data.content
+                      ? 'No summary yet. Generate on with ai'
+                      : 'No content available to summarize'}
+                  </p>
+                )}
+              </div>
+
+              {data.content && !data.summary && (
+                <Button
+                  onClick={handleGenerateSummary}
+                  size="sm"
+                  disabled={isLoading}
+                >
+                  {isLoading ? (
+                    <>
+                      <Loader2 className=" mr-2 size-4 animate-spin" />
+                      Generating ...
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="mr-2 size-4" />
+                      Generate
+                    </>
+                  )}
+                </Button>
+              )}
+            </div>
+          </CardContent>
+        </Card>
 
         {/* Content Section */}
 
