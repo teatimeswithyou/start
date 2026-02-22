@@ -1,12 +1,18 @@
 import { prisma } from '@/db'
 import { firecrawl } from '@/lib/firecrawl'
-import { bulkImportSchema, extractSchema, importSchema } from '@/schemas/import'
+import {
+  bulkImportSchema,
+  extractSchema,
+  importSchema,
+  searchSchema,
+} from '@/schemas/import'
 import { createServerFn } from '@tanstack/react-start'
 import z from 'zod'
 import { authFnMiddleware } from '@/middlewares/auth'
 import { notFound } from '@tanstack/react-router'
 import { generateText } from 'ai'
 import { openrouter } from '@/lib/openRouter'
+import type { SearchResultWeb } from '@mendable/firecrawl-js'
 
 export const scrapeUrlFn = createServerFn({
   method: 'POST',
@@ -95,6 +101,13 @@ export const mapUrlFn = createServerFn({ method: 'POST' })
     return result.links
   })
 
+export type BulkScrapeProgress = {
+  completed: number
+  total: number
+  url: string
+  status: 'success' | 'failed'
+}
+
 export const bulkScrapeUrlsFn = createServerFn({ method: 'POST' })
   .middleware([authFnMiddleware])
   .inputValidator(
@@ -102,7 +115,8 @@ export const bulkScrapeUrlsFn = createServerFn({ method: 'POST' })
       urls: z.array(z.url()),
     }),
   )
-  .handler(async ({ data, context }) => {
+  .handler(async function* ({ data, context }) {
+    const total = data.urls.length
     for (let i = 0; i < data.urls.length; i++) {
       const url = data.urls[i]
 
@@ -113,6 +127,8 @@ export const bulkScrapeUrlsFn = createServerFn({ method: 'POST' })
           status: 'PENDING',
         },
       })
+
+      let status: BulkScrapeProgress['status'] = 'success'
 
       try {
         const result = await firecrawl.scrape(url, {
@@ -158,6 +174,7 @@ export const bulkScrapeUrlsFn = createServerFn({ method: 'POST' })
           },
         })
       } catch (error) {
+        status = 'failed'
         await prisma.savedItem.update({
           where: {
             id: item.id,
@@ -167,6 +184,13 @@ export const bulkScrapeUrlsFn = createServerFn({ method: 'POST' })
           },
         })
       }
+      const progress: BulkScrapeProgress = {
+        completed: i + 1,
+        total: total,
+        url: url,
+        status: status,
+      }
+      yield progress
     }
   })
 
@@ -256,4 +280,24 @@ export const saveSummaryAndGenerateTags = createServerFn({ method: 'POST' })
     })
 
     return item
+  })
+
+export const searchWebFn = createServerFn({ method: 'POST' })
+  .inputValidator(searchSchema)
+  .middleware([authFnMiddleware])
+  .handler(async ({ data }) => {
+    const result = await firecrawl.search(data.query, {
+      limit: 5,
+      scrapeOptions: {
+        formats: ['markdown'],
+      },
+      sources: ['web'],
+      tbs: 'qdr:y',
+    })
+
+    return result.web?.map((item) => ({
+      url: (item as SearchResultWeb).url,
+      title: (item as SearchResultWeb).title,
+      description: (item as SearchResultWeb).description,
+    }))
   })
