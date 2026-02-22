@@ -20,6 +20,7 @@ import { useForm } from '@tanstack/react-form'
 import { createFileRoute } from '@tanstack/react-router'
 import { LinkIcon, Loader2, LucideGlobe } from 'lucide-react'
 import { useTransition } from 'react'
+import { toast } from 'sonner'
 
 export const Route = createFileRoute('/dashboard/import')({
   component: RouteComponent,
@@ -38,6 +39,7 @@ function RouteComponent() {
     onSubmit: ({ value }) => {
       startTransition(async () => {
         await scrapeUrlFn({ data: value })
+        toast.success('Successfully imported')
       })
     },
   })
