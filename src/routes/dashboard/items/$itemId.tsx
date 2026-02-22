@@ -21,6 +21,21 @@ import {
 export const Route = createFileRoute('/dashboard/items/$itemId')({
   component: RouteComponent,
   loader: ({ params }) => getItemById({ data: { id: params.itemId } }),
+  head: ({ loaderData }) => ({
+    meta: [
+      {
+        title: `${loaderData?.title} | Recall`,
+      },
+      {
+        property: 'og:image',
+        content: loaderData?.ogImage ?? 'placeholder',
+      },
+      {
+        name: 'twitter:title',
+        content: loaderData?.title ?? 'Item Details',
+      },
+    ],
+  }),
 })
 
 function RouteComponent() {

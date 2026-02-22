@@ -55,6 +55,17 @@ export const Route = createFileRoute('/dashboard/items/')({
   search: {
     middlewares: [stripSearchParams(defaultValues)],
   },
+  head: () => ({
+    meta: [
+      {
+        title: 'Saved items',
+      },
+      {
+        property: 'og:title',
+        content: 'Saved Items',
+      },
+    ],
+  }),
 })
 
 const ItemsGridSkeleton = () => {
