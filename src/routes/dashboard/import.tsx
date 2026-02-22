@@ -14,8 +14,14 @@ import {
   FieldLabel,
 } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { Progress } from '@/components/ui/progress'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { bulkScrapeUrlsFn, mapUrlFn, scrapeUrlFn } from '@/data/items'
+import {
+  bulkScrapeUrlsFn,
+  mapUrlFn,
+  scrapeUrlFn,
+  type BulkScrapeProgress,
+} from '@/data/items'
 import { bulkImportSchema, importSchema } from '@/schemas/import'
 import type { SearchResultWeb } from '@mendable/firecrawl-js'
 import { useForm } from '@tanstack/react-form'
@@ -38,6 +44,7 @@ function RouteComponent() {
   >([])
 
   const [selectedUrls, setSelectedUrls] = useState<Set<string>>(new Set())
+  const [progress, setProgress] = useState<BulkScrapeProgress | null>(null)
 
   const allSelected = selectedUrls.size === discoveredLinks.length
 
@@ -59,7 +66,6 @@ function RouteComponent() {
     }
     return setSelectedUrls(newSelected)
   }
-
   const handleBulkImport = () => {
     startBulkTransition(async () => {
       if (selectedUrls.size === 0) {
@@ -67,11 +73,35 @@ function RouteComponent() {
         return
       }
 
-      await bulkScrapeUrlsFn({
-        data: { urls: Array.from(selectedUrls) },
+      setProgress({
+        completed: 0,
+        total: selectedUrls.size,
+        url: '',
+        status: 'success',
       })
 
-      toast.success(`Successfully imported ${selectedUrls.size} URLs`)
+      let successCount = 0
+      let failedCount = 0
+
+      for await (const update of await bulkScrapeUrlsFn({
+        data: { urls: Array.from(selectedUrls) },
+      })) {
+        setProgress(update)
+
+        if (update.status === 'success') {
+          successCount += 1
+        } else {
+          failedCount += 1
+        }
+      }
+
+      setProgress(null)
+
+      if (failedCount > 0) {
+        toast.success(`Import ${successCount} Urls (${failedCount} failed)`)
+      } else {
+        toast.success(`Successfully imported ${selectedUrls.size} URLs`)
+      }
     })
   }
 
@@ -320,6 +350,24 @@ function RouteComponent() {
                           </label>
                         ))}
                       </div>
+
+                      {progress && (
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between text-sm">
+                            <span className="text-muted-foreground">
+                              Importing: {progress.completed} / {progress.total}
+                            </span>
+
+                            <span className="font-medium">
+                              {Math.round(progress.completed / progress.total) *
+                                100}
+                            </span>
+                          </div>
+                          <Progress
+                            value={(progress.completed / progress.total) * 100}
+                          />
+                        </div>
+                      )}
                       <Button
                         disabled={bulkIsPending}
                         onClick={handleBulkImport}
@@ -328,7 +376,9 @@ function RouteComponent() {
                         {bulkIsPending ? (
                           <>
                             <LucideLoader2 className="size-4 animate-spin" />
-                            'Importing...'
+                            {progress
+                              ? `Import ${progress.completed}/${progress.total}...`
+                              : 'Starting...'}
                           </>
                         ) : (
                           `Import ${selectedUrls.size} URLs`
