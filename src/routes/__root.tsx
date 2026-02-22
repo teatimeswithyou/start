@@ -40,7 +40,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
       <body>
         <ThemeProvider>
           <TooltipProvider>
-            <Toaster position="top-center" />
+            <Toaster position="top-center" closeButton />
             {children}
           </TooltipProvider>
         </ThemeProvider>

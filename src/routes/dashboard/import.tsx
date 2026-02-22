@@ -6,6 +6,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
+import { Checkbox } from '@/components/ui/checkbox'
 import {
   Field,
   FieldError,
@@ -14,12 +15,13 @@ import {
 } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { scrapeUrlFn } from '@/data/items'
+import { bulkScrapeUrlsFn, mapUrlFn, scrapeUrlFn } from '@/data/items'
 import { bulkImportSchema, importSchema } from '@/schemas/import'
+import type { SearchResultWeb } from '@mendable/firecrawl-js'
 import { useForm } from '@tanstack/react-form'
 import { createFileRoute } from '@tanstack/react-router'
-import { LinkIcon, Loader2, LucideGlobe } from 'lucide-react'
-import { useTransition } from 'react'
+import { LinkIcon, Loader2, LucideGlobe, LucideLoader2 } from 'lucide-react'
+import { useState, useTransition } from 'react'
 import { toast } from 'sonner'
 
 export const Route = createFileRoute('/dashboard/import')({
@@ -28,6 +30,50 @@ export const Route = createFileRoute('/dashboard/import')({
 
 function RouteComponent() {
   const [isPending, startTransition] = useTransition()
+  const [bulkIsPending, startBulkTransition] = useTransition()
+
+  // bulk import state
+  const [discoveredLinks, setDiscoveredLinks] = useState<
+    Array<SearchResultWeb>
+  >([])
+
+  const [selectedUrls, setSelectedUrls] = useState<Set<string>>(new Set())
+
+  const allSelected = selectedUrls.size === discoveredLinks.length
+
+  const handleSelectAll = () => {
+    if (allSelected) {
+      return setSelectedUrls(new Set())
+    }
+
+    setSelectedUrls(new Set(discoveredLinks.map((link) => link.url)))
+  }
+
+  const handleSelect = (url: string) => {
+    const newSelected = new Set(selectedUrls)
+
+    if (newSelected.has(url)) {
+      newSelected.delete(url)
+    } else {
+      newSelected.add(url)
+    }
+    return setSelectedUrls(newSelected)
+  }
+
+  const handleBulkImport = () => {
+    startBulkTransition(async () => {
+      if (selectedUrls.size === 0) {
+        toast.error('Please select at least 1 url')
+        return
+      }
+
+      await bulkScrapeUrlsFn({
+        data: { urls: Array.from(selectedUrls) },
+      })
+
+      toast.success(`Successfully imported ${selectedUrls.size} URLs`)
+    })
+  }
 
   const form = useForm({
     defaultValues: {
@@ -55,6 +101,9 @@ function RouteComponent() {
     onSubmit: ({ value }) => {
       startTransition(async () => {
         console.log('import : ', value)
+        const data = await await mapUrlFn({ data: value })
+
+        setDiscoveredLinks(data)
       })
     },
   })
@@ -148,7 +197,7 @@ function RouteComponent() {
                   Discover and import multiple URLS from a website at once
                 </CardDescription>
               </CardHeader>
-              <CardContent>
+              <CardContent className="space-y-6">
                 <form
                   onSubmit={(e) => {
                     e.preventDefault()
@@ -227,6 +276,67 @@ function RouteComponent() {
                     </Button>
                   </FieldGroup>
                 </form>
+
+                {discoveredLinks.length > 0 && (
+                  <>
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between">
+                        <p className="text-sm font-medium">
+                          Found {discoveredLinks.length} URLs
+                        </p>
+
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={handleSelectAll}
+                        >
+                          {allSelected ? 'Deselect all' : 'Select all'}
+                        </Button>
+                      </div>
+
+                      <div className="max-h-80 space-y-2 overflow-y-auto rounded-md border p-4">
+                        {discoveredLinks.map((link) => (
+                          <label
+                            key={link.url}
+                            className="hover:bg-muted/50 flex cursor-pointer items-start gap-3 rounded-md p-2"
+                          >
+                            <Checkbox
+                              checked={selectedUrls.has(link.url)}
+                              onCheckedChange={() => handleSelect(link.url)}
+                              className="mt-0.5"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate">
+                                {link.title ?? 'Title has not been found'}
+                              </p>
+                              <p className="text-muted-foreground text-sm truncate">
+                                {link.description ??
+                                  'Description has not been found'}
+                              </p>
+                              <p className="text-muted-foreground truncate text-xs">
+                                {link.url}
+                              </p>
+                            </div>
+                          </label>
+                        ))}
+                      </div>
+                      <Button
+                        disabled={bulkIsPending}
+                        onClick={handleBulkImport}
+                        className="w-full"
+                      >
+                        {bulkIsPending ? (
+                          <>
+                            <LucideLoader2 className="size-4 animate-spin" />
+                            'Importing...'
+                          </>
+                        ) : (
+                          `Import ${selectedUrls.size} URLs`
+                        )}
+                      </Button>
+                    </div>
+                  </>
+                )}
               </CardContent>
             </Card>
           </TabsContent>

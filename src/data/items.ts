@@ -1,8 +1,8 @@
 import { prisma } from '@/db'
 import { firecrawl } from '@/lib/firecrawl'
-import { extractSchema, importSchema } from '@/schemas/import'
+import { bulkImportSchema, extractSchema, importSchema } from '@/schemas/import'
 import { createServerFn } from '@tanstack/react-start'
-import type z from 'zod'
+import z from 'zod'
 import { authFnMiddleware } from '@/middlewares/auth'
 
 export const scrapeUrlFn = createServerFn({
@@ -29,11 +29,13 @@ export const scrapeUrlFn = createServerFn({
           },
         ],
         onlyMainContent: true,
+        location: {
+          country: 'GB',
+          languages: ['en'],
+        },
       })
 
       const jsonData = result.json as z.infer<typeof extractSchema>
-
-      console.log('jsonData: ', jsonData)
 
       let publishedAt
 
@@ -73,4 +75,112 @@ export const scrapeUrlFn = createServerFn({
 
       return failedItem
     }
+  })
+
+export const mapUrlFn = createServerFn({ method: 'POST' })
+  .inputValidator(bulkImportSchema)
+  .handler(async ({ data }) => {
+    const result = await firecrawl.map(data.url, {
+      limit: 10,
+      search: data.search,
+      location: {
+        country: 'GB',
+        languages: ['en'],
+      },
+    })
+
+    return result.links
+  })
+
+export const bulkScrapeUrlsFn = createServerFn({ method: 'POST' })
+  .middleware([authFnMiddleware])
+  .inputValidator(
+    z.object({
+      urls: z.array(z.url()),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    for (let i = 0; i < data.urls.length; i++) {
+      const url = data.urls[i]
+
+      const item = await prisma.savedItem.create({
+        data: {
+          url,
+          userId: context.session.user.id,
+          status: 'PENDING',
+        },
+      })
+
+      try {
+        const result = await firecrawl.scrape(url, {
+          formats: [
+            'markdown',
+            {
+              type: 'json',
+              // schema: extractSchema,
+              prompt: 'please extract author and publishedAt date',
+            },
+          ],
+          onlyMainContent: true,
+          location: {
+            country: 'GB',
+            languages: ['en'],
+          },
+        })
+
+        const jsonData = result.json as z.infer<typeof extractSchema>
+
+        let publishedAt
+
+        if (jsonData.publishedAt) {
+          const parsed = new Date(jsonData.publishedAt)
+
+          if (!isNaN(parsed.getTime())) {
+            publishedAt = parsed
+          }
+        }
+
+        await prisma.savedItem.update({
+          where: {
+            id: item.id,
+          },
+          data: {
+            title: result.metadata?.title,
+            content: result.markdown,
+            ogImage: result.metadata?.ogImage,
+            status: 'COMPLETED',
+            summary: result?.summary,
+            author: jsonData?.author,
+            publishedAt: publishedAt,
+          },
+        })
+      } catch (error) {
+        await prisma.savedItem.update({
+          where: {
+            id: item.id,
+          },
+          data: {
+            status: 'FAILED',
+          },
+        })
+      }
+    }
+  })
+
+export const getItemsFn = createServerFn({ method: 'GET' })
+  .middleware([authFnMiddleware])
+  .handler(async ({ context }) => {
+    const items = await prisma.savedItem.findMany({
+      where: {
+        userId: context.session.user.id,
+        status: {
+          not: 'FAILED',
+        },
+      },
+      orderBy: {
+        createdAt: 'desc',
+      },
+    })
+
+    return items
   })
