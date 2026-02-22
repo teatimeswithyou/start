@@ -1,6 +1,11 @@
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
-import { Card, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Card,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -154,15 +159,16 @@ const ItemsList = ({
               }}
               className="block"
             >
-              {item.ogImage && (
-                <div className="aspect-video w-full overflow-hidden bg-muted">
-                  <img
-                    src={item.ogImage}
-                    alt={item.title ?? 'Article thumbnail'}
-                    className="h-full w-full object-cover transition-transform group-hover:scale-105"
-                  />
-                </div>
-              )}
+              <div className="aspect-video w-full overflow-hidden bg-muted">
+                <img
+                  src={
+                    item.ogImage ??
+                    'https://img.freepik.com/free-photo/abstract-gradient-background-with-grainy-effect_84443-2848.jpg?semt=ais_hybrid&w=740&q=80'
+                  }
+                  alt={item.title ?? 'Article thumbnail'}
+                  className="h-full w-full object-cover transition-transform group-hover:scale-105"
+                />
+              </div>
 
               <CardHeader className="space-y-3 pt-4">
                 <div className="flex items-center justify-between gap-2">
@@ -192,6 +198,27 @@ const ItemsList = ({
 
                 {item.author && (
                   <p className="text-xs text-muted-foreground">{item.author}</p>
+                )}
+
+                {item.summary && (
+                  <>
+                    <CardDescription className="line-clamp-3 text-sm">
+                      {item.summary}
+                    </CardDescription>
+                  </>
+                )}
+
+                {/* Tags */}
+                {item.tags.length > 0 && (
+                  <>
+                    <div className="flex flex-wrap gap-1.5 pt-2">
+                      {item.tags.slice(0, 4).map((tag) => (
+                        <Badge variant="secondary" key={tag}>
+                          {tag}
+                        </Badge>
+                      ))}
+                    </div>
+                  </>
                 )}
               </CardHeader>
             </Link>

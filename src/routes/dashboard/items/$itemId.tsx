@@ -90,15 +90,17 @@ function RouteComponent() {
           <LucideArrowLeft /> Go Back
         </Link>
       </div>
-      {data.ogImage && (
-        <div className="relative aspect-video overflow-hidden w-full rounded-lg bg-muted">
-          <img
-            src={data.ogImage}
-            alt={data.title ?? 'Article image'}
-            className="h-full w-full object-cover transition-transform duration-300 hover:scale-105"
-          />
-        </div>
-      )}
+
+      <div className="relative aspect-video overflow-hidden w-full rounded-lg bg-muted">
+        <img
+          src={
+            data.ogImage ??
+            'https://img.freepik.com/free-photo/abstract-gradient-background-with-grainy-effect_84443-2848.jpg?semt=ais_hybrid&w=740&q=80'
+          }
+          alt={data.title ?? 'Article image'}
+          className="h-full w-full object-cover transition-transform duration-300 hover:scale-105"
+        />
+      </div>
 
       <div className="space-y-3">
         <h1 className="text-3xl font-bold tracking-tight">
